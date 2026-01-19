@@ -25,51 +25,85 @@ import java.util.stream.Collectors;
 @Service
 public class OrderService {
     
-    @Autowired
-    private OrderRepository orderRepository;
+    private final OrderRepository orderRepository;
+    private final CartRepository cartRepository;
+    private final ProductRepository productRepository;
+    private final PaymentRepository paymentRepository;
     
-    @Autowired
-    private CartRepository cartRepository;
-    
-    @Autowired
-    private ProductRepository productRepository;
-    
-    @Autowired
-    private PaymentRepository paymentRepository;
+    public OrderService(OrderRepository orderRepository, CartRepository cartRepository, 
+                       ProductRepository productRepository, PaymentRepository paymentRepository) {
+        this.orderRepository = orderRepository;
+        this.cartRepository = cartRepository;
+        this.productRepository = productRepository;
+        this.paymentRepository = paymentRepository;
+    }
     
     public Order createOrder(CreateOrderRequest request) {
-        String userId = request.getUserId();
+        String accountId = request.getUserId();
+        List<CartItem> items = cartRepository.findByUserId(accountId);
         
-        // Get cart items
-        List<CartItem> cartItems = cartRepository.findByUserId(userId);
-        if (cartItems.isEmpty()) {
-            throw new RuntimeException("Cart is empty");
+        if (items.isEmpty()) {
+            throw new RuntimeException("Order failed - no items in cart");
         }
         
-        // Check stock and calculate total
-        double totalAmount = 0;
-        List<OrderItem> orderItems = new java.util.ArrayList<>();
+        OrderContext context = compileOrderDetails(items);
+        Order purchase = assembleOrder(accountId, context);
+        reduceProductStock(items);
         
-        for (CartItem cartItem : cartItems) {
-            Optional<Product> product = productRepository.findById(cartItem.getProductId());
-            if (product.isEmpty()) {
-                throw new RuntimeException("Product not found: " + cartItem.getProductId());
+        Order stored = orderRepository.save(purchase);
+        cartRepository.deleteAll(items);
+        return stored;
+    }
+    
+    private OrderContext compileOrderDetails(List<CartItem> items) {
+        OrderContext info = new OrderContext();
+        double sum = 0;
+        List<OrderItem> entries = new java.util.ArrayList<>();
+        
+        for (CartItem ci : items) {
+            Product prod = productRepository.findById(ci.getProductId())
+                    .orElseThrow(() -> new RuntimeException("Product missing: " + ci.getProductId()));
+            
+            if (prod.getStock() < ci.getQuantity()) {
+                throw new RuntimeException("Out of stock: " + prod.getName());
             }
             
-            Product p = product.get();
-            if (p.getStock() < cartItem.getQuantity()) {
-                throw new RuntimeException("Insufficient stock for product: " + p.getName());
-            }
-            
-            totalAmount += p.getPrice() * cartItem.getQuantity();
-            
-            OrderItem orderItem = new OrderItem();
-            orderItem.setId(UUID.randomUUID().toString());
-            orderItem.setProductId(cartItem.getProductId());
-            orderItem.setQuantity(cartItem.getQuantity());
-            orderItem.setPrice(p.getPrice());
-            orderItems.add(orderItem);
+            sum += prod.getPrice() * ci.getQuantity();
+            entries.add(buildOrderEntry(ci, prod));
         }
+        
+        info.setTotal(sum);
+        info.setItems(entries);
+        return info;
+    }
+    
+    private OrderItem buildOrderEntry(CartItem ci, Product prod) {
+        OrderItem oi = new OrderItem();
+        oi.setId(UUID.randomUUID().toString());
+        oi.setProductId(ci.getProductId());
+        oi.setQuantity(ci.getQuantity());
+        oi.setPrice(prod.getPrice());
+        return oi;
+    }
+    
+    private Order assembleOrder(String accountId, OrderContext context) {
+        Order o = new Order();
+        o.setId(UUID.randomUUID().toString());
+        o.setUserId(accountId);
+        o.setTotalAmount(context.getTotal());
+        o.setStatus("CREATED");
+        o.setCreatedAt(Instant.now());
+        o.setItems(context.getItems());
+        return o;
+    }
+    
+    private void reduceProductStock(List<CartItem> items) {
+        for (CartItem ci : items) {
+            Product p = productRepository.findById(ci.getProductId()).get();
+            p.setStock(p.getStock() - ci.getQuantity());
+            productRepository.save(p);
+        }
+    }
         
         // Create order
         Order order = new Order();

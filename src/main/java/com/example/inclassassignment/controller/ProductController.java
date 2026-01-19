@@ -15,44 +15,44 @@ import java.util.Optional;
 @CrossOrigin(origins = "*")
 public class ProductController {
     
-    @Autowired
-    private ProductService productService;
+    private final ProductService productService;
+    
+    public ProductController(ProductService productService) {
+        this.productService = productService;
+    }
     
     @PostMapping
-    public ResponseEntity<Product> createProduct(@RequestBody Product product) {
+    public ResponseEntity<?> registerNewProduct(@RequestBody Product item) {
         try {
-            Product createdProduct = productService.createProduct(product);
-            return ResponseEntity.status(HttpStatus.CREATED).body(createdProduct);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            Product saved = productService.createProduct(item);
+            return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+        } catch (RuntimeException err) {
+            return ResponseEntity.badRequest().body(err.getMessage());
         }
     }
     
     @GetMapping
-    public ResponseEntity<List<Product>> getAllProducts() {
-        List<Product> products = productService.getAllProducts();
-        return ResponseEntity.ok(products);
+    public ResponseEntity<List<Product>> retrieveAllProducts() {
+        return ResponseEntity.ok(productService.getAllProducts());
     }
     
     @GetMapping("/{id}")
-    public ResponseEntity<Product> getProductById(@PathVariable String id) {
-        Optional<Product> product = productService.getProductById(id);
-        return product.map(ResponseEntity::ok)
-                      .orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<Product> getProduct(@PathVariable String id) {
+        return productService.getProductById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
     
     @GetMapping("/search")
-    public ResponseEntity<List<Product>> searchProducts(@RequestParam String q) {
-        List<Product> products = productService.searchProducts(q);
-        return ResponseEntity.ok(products);
+    public ResponseEntity<List<Product>> lookupProducts(@RequestParam String q) {
+        return ResponseEntity.ok(productService.searchProducts(q));
     }
     
     @PutMapping("/{id}")
-    public ResponseEntity<Product> updateProduct(@PathVariable String id, @RequestBody Product product) {
-        Product updatedProduct = productService.updateProduct(id, product);
-        if (updatedProduct != null) {
-            return ResponseEntity.ok(updatedProduct);
+    public ResponseEntity<?> editProduct(@PathVariable String id, @RequestBody Product data) {
+        Product modified = productService.updateProduct(id, data);
+        if (modified != null) {
+            return ResponseEntity.ok(modified);
         }
-        return ResponseEntity.notFound().build();
-    }
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Not found");
 }

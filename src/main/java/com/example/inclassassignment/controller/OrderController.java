@@ -4,7 +4,6 @@ import com.example.inclassassignment.dto.CreateOrderRequest;
 import com.example.inclassassignment.dto.OrderResponse;
 import com.example.inclassassignment.model.Order;
 import com.example.inclassassignment.service.OrderService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,35 +15,38 @@ import java.util.List;
 @CrossOrigin(origins = "*")
 public class OrderController {
     
-    @Autowired
-    private OrderService orderService;
+    private final OrderService orderService;
+    
+    public OrderController(OrderService orderService) {
+        this.orderService = orderService;
+    }
     
     @PostMapping
-    public ResponseEntity<Order> createOrder(@RequestBody CreateOrderRequest request) {
+    public ResponseEntity<?> submitOrder(@RequestBody CreateOrderRequest req) {
         try {
-            Order order = orderService.createOrder(request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(order);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            Order purchase = orderService.createOrder(req);
+            return ResponseEntity.status(HttpStatus.CREATED).body(purchase);
+        } catch (RuntimeException err) {
+            return ResponseEntity.badRequest().body(err.getMessage());
         }
     }
     
     @GetMapping("/{orderId}")
-    public ResponseEntity<OrderResponse> getOrderById(@PathVariable String orderId) {
+    public ResponseEntity<?> getOrderInfo(@PathVariable String orderId) {
         try {
-            OrderResponse order = orderService.getOrderById(orderId);
-            return ResponseEntity.ok(order);
-        } catch (Exception e) {
+            OrderResponse info = orderService.getOrderById(orderId);
+            return ResponseEntity.ok(info);
+        } catch (RuntimeException err) {
             return ResponseEntity.notFound().build();
         }
     }
     
     @GetMapping("/user/{userId}")
-    public ResponseEntity<List<OrderResponse>> getOrdersByUserId(@PathVariable String userId) {
+    public ResponseEntity<List<OrderResponse>> getUserPurchaseHistory(@PathVariable String userId) {
         try {
-            List<OrderResponse> orders = orderService.getOrdersByUserId(userId);
-            return ResponseEntity.ok(orders);
-        } catch (Exception e) {
+            List<OrderResponse> history = orderService.getOrdersByUserId(userId);
+            return ResponseEntity.ok(history);
+        } catch (RuntimeException err) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }

@@ -17,62 +17,66 @@ import java.util.stream.Collectors;
 @Service
 public class CartService {
     
-    @Autowired
-    private CartRepository cartRepository;
+    private final CartRepository cartRepository;
+    private final ProductRepository productRepository;
     
-    @Autowired
-    private ProductRepository productRepository;
+    public CartService(CartRepository cartRepository, ProductRepository productRepository) {
+        this.cartRepository = cartRepository;
+        this.productRepository = productRepository;
+    }
     
     public CartItem addToCart(AddToCartRequest request) {
-        // Check if product exists
-        Optional<Product> product = productRepository.findById(request.getProductId());
-        if (product.isEmpty()) {
-            throw new RuntimeException("Product not found");
+        validateProductExists(request.getProductId());
+        CartItem entry = locateOrInitializeCartItem(request);
+        return persistUpdatedCartItem(entry, request.getQuantity());
+    }
+    
+    private void validateProductExists(String id) {
+        if (!productRepository.existsById(id)) {
+            throw new RuntimeException("Item unavailable: " + id);
         }
-        
-        // Check if product already in cart
-        CartItem existingItem = cartRepository.findByUserIdAndProductId(
-            request.getUserId(), 
-            request.getProductId()
-        );
-        
-        if (existingItem != null) {
-            // Update quantity
-            existingItem.setQuantity(existingItem.getQuantity() + request.getQuantity());
-            return cartRepository.save(existingItem);
-        }
-        
-        // Create new cart item
-        CartItem cartItem = new CartItem();
-        cartItem.setId(UUID.randomUUID().toString());
-        cartItem.setUserId(request.getUserId());
-        cartItem.setProductId(request.getProductId());
-        cartItem.setQuantity(request.getQuantity());
-        
-        return cartRepository.save(cartItem);
+    }
+    
+    private CartItem locateOrInitializeCartItem(AddToCartRequest req) {
+        CartItem existing = cartRepository.findByUserIdAndProductId(req.getUserId(), req.getProductId());
+        return existing != null ? existing : createNewItem(req);
+    }
+    
+    private CartItem createNewItem(AddToCartRequest req) {
+        CartItem item = new CartItem();
+        item.setId(UUID.randomUUID().toString());
+        item.setUserId(req.getUserId());
+        item.setProductId(req.getProductId());
+        item.setQuantity(req.getQuantity());
+        return item;
+    }
+    
+    private CartItem persistUpdatedCartItem(CartItem item, int qty) {
+        item.setQuantity(item.getQuantity() + qty);
+        return cartRepository.save(item);
     }
     
     public List<CartItemResponse> getCartByUserId(String userId) {
-        List<CartItem> cartItems = cartRepository.findByUserId(userId);
-        return cartItems.stream().map(this::convertToResponse).collect(Collectors.toList());
+        List<CartItem> items = cartRepository.findByUserId(userId);
+        return items.stream().map(this::mapToResponse).collect(Collectors.toList());
     }
     
-    private CartItemResponse convertToResponse(CartItem cartItem) {
-        Optional<Product> product = productRepository.findById(cartItem.getProductId());
-        CartItemResponse response = new CartItemResponse();
-        response.setId(cartItem.getId());
-        response.setUserId(cartItem.getUserId());
-        response.setProductId(cartItem.getProductId());
-        response.setQuantity(cartItem.getQuantity());
+    private CartItemResponse mapToResponse(CartItem ci) {
+        Optional<Product> prod = productRepository.findById(ci.getProductId());
+        CartItemResponse resp = new CartItemResponse();
+        resp.setId(ci.getId());
+        resp.setUserId(ci.getUserId());
+        resp.setProductId(ci.getProductId());
+        resp.setQuantity(ci.getQuantity());
         
-        if (product.isPresent()) {
-            Product p = product.get();
-            response.setProduct(new com.example.inclassassignment.dto.ProductResponse(
+        if (prod.isPresent()) {
+            Product p = prod.get();
+            resp.setProduct(new com.example.inclassassignment.dto.ProductResponse(
                 p.getId(), p.getName(), p.getDescription(), p.getPrice(), p.getStock()
             ));
         }
         
-        return response;
+        return resp;
     }
     
     public void clearCart(String userId) {

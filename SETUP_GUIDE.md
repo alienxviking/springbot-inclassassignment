@@ -1,5 +1,7 @@
 # E-Commerce Backend API - Setup & Testing Guide
 
+**Latest Version**: Code refactored with constructor injection and improved architecture
+
 ## Quick Start (5 minutes)
 
 ### Prerequisites Check

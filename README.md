@@ -2,6 +2,8 @@
 
 A minimal e-commerce backend system built with Spring Boot and MongoDB that demonstrates core e-commerce functionality including product management, shopping cart, order processing, and payment integration with webhook support.
 
+**Latest Update**: Code refactored with constructor injection, improved method naming, and cleaner architecture patterns.
+
 ## Project Overview
 
 This application implements a complete e-commerce workflow with the following features:
@@ -112,6 +114,39 @@ PRODUCT (1) ──── (N) CART_ITEM
 PRODUCT (1) ──── (N) ORDER_ITEM
 ORDER (1) ──── (N) ORDER_ITEM
 ORDER (1) ──── (1) PAYMENT
+```
+
+## Code Architecture & Refactoring
+
+The codebase follows professional Spring Boot patterns:
+
+### Dependency Injection
+- **Constructor Injection** (not @Autowired field injection)
+- Final fields for thread-safety and immutability
+- Better testability and explicit dependencies
+
+### Service Layer
+- **CartService**: Handles shopping cart logic with smart duplicate detection
+- **OrderService**: Manages order creation, stock validation, and status updates
+- **PaymentService**: Async payment processing with webhook simulation
+- **OrderContext**: Helper class for order compilation logic
+
+### Controller Layer
+- RESTful endpoints with proper HTTP status codes
+- Constructor-based dependency injection
+- Consistent error handling
+
+### Code Quality Improvements
+```
+Before:  @Autowired private CartRepository cartRepository;
+After:   private final CartRepository cartRepository;
+         public CartService(CartRepository cartRepository) {...}
+
+Before:  public CartItem addToCart(AddToCartRequest request) {
+After:   public CartItem addToCart(AddToCartRequest request) {
+             validateProductExists(request.getProductId());
+             // ... cleaner, more readable implementation
+         }
 ```
 
 ## Prerequisites

@@ -6,7 +6,6 @@ import com.example.inclassassignment.model.CartItem;
 import com.example.inclassassignment.model.Product;
 import com.example.inclassassignment.repository.CartRepository;
 import com.example.inclassassignment.repository.ProductRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

@@ -55,4 +55,5 @@ public class ProductController {
             return ResponseEntity.ok(modified);
         }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Not found");
+    }
 }

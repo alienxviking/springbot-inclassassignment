@@ -13,12 +13,10 @@ import com.example.inclassassignment.repository.CartRepository;
 import com.example.inclassassignment.repository.OrderRepository;
 import com.example.inclassassignment.repository.PaymentRepository;
 import com.example.inclassassignment.repository.ProductRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -104,46 +102,11 @@ public class OrderService {
             productRepository.save(p);
         }
     }
-        
-        // Create order
-        Order order = new Order();
-        order.setId(UUID.randomUUID().toString());
-        order.setUserId(userId);
-        order.setTotalAmount(totalAmount);
-        order.setStatus("CREATED");
-        order.setCreatedAt(Instant.now());
-        order.setItems(orderItems);
-        
-        // Set order ID for order items
-        for (OrderItem item : orderItems) {
-            item.setOrderId(order.getId());
-        }
-        
-        Order savedOrder = orderRepository.save(order);
-        
-        // Update product stock
-        for (CartItem cartItem : cartItems) {
-            Optional<Product> product = productRepository.findById(cartItem.getProductId());
-            if (product.isPresent()) {
-                Product p = product.get();
-                p.setStock(p.getStock() - cartItem.getQuantity());
-                productRepository.save(p);
-            }
-        }
-        
-        // Clear cart
-        cartRepository.deleteByUserId(userId);
-        
-        return savedOrder;
-    }
     
     public OrderResponse getOrderById(String orderId) {
-        Optional<Order> order = orderRepository.findById(orderId);
-        if (order.isEmpty()) {
-            throw new RuntimeException("Order not found");
-        }
-        
-        return convertToResponse(order.get());
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+        return convertToResponse(order);
     }
     
     public List<OrderResponse> getOrdersByUserId(String userId) {
@@ -158,13 +121,11 @@ public class OrderService {
         response.setTotalAmount(order.getTotalAmount());
         response.setStatus(order.getStatus());
         
-        // Convert order items
         List<OrderItemResponse> itemResponses = order.getItems().stream()
             .map(item -> new OrderItemResponse(item.getProductId(), item.getQuantity(), item.getPrice()))
             .collect(Collectors.toList());
         response.setItems(itemResponses);
         
-        // Get payment info
         Payment payment = paymentRepository.findByOrderId(order.getId());
         if (payment != null) {
             PaymentResponse paymentResponse = new PaymentResponse(
@@ -181,11 +142,9 @@ public class OrderService {
     }
     
     public void updateOrderStatus(String orderId, String status) {
-        Optional<Order> order = orderRepository.findById(orderId);
-        if (order.isPresent()) {
-            Order o = order.get();
-            o.setStatus(status);
-            orderRepository.save(o);
-        }
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+        order.setStatus(status);
+        orderRepository.save(order);
     }
 }
